@@ -12,6 +12,7 @@ import (
 	"github.com/smartcontractkit/chainlink-evm/pkg/config"
 	"github.com/smartcontractkit/chainlink-evm/pkg/config/toml"
 	"github.com/smartcontractkit/chainlink-evm/pkg/types"
+	evmtypes "github.com/smartcontractkit/chainlink-evm/pkg/types"
 )
 
 // This wrapper is required because of the way Gas Estimator components expect configs.
@@ -229,4 +230,27 @@ func LoadAppConfig(configPath string) (*AppConfig, error) {
 	}
 
 	return cfg, nil
+}
+
+type LimitEstimationConfig struct {
+	LimitDefaultValue    uint64
+	LimitMultiplierValue float32
+	EstimateLimitValue   bool
+	SenderAddressValue   *evmtypes.EIP55Address
+}
+
+func (c LimitEstimationConfig) LimitDefault() uint64 {
+	return c.LimitDefaultValue
+}
+
+func (c LimitEstimationConfig) LimitMultiplier() float32 {
+	return c.LimitMultiplierValue
+}
+
+func (c LimitEstimationConfig) EstimateLimit() bool {
+	return c.EstimateLimitValue
+}
+
+func (c LimitEstimationConfig) SenderAddress() *evmtypes.EIP55Address {
+	return c.SenderAddressValue
 }
