@@ -10,6 +10,7 @@ import (
 
 	"github.com/smartcontractkit/chainlink-evm/pkg/assets"
 	"github.com/smartcontractkit/chainlink-evm/pkg/config"
+	"github.com/smartcontractkit/chainlink-evm/pkg/config/chaintype"
 	"github.com/smartcontractkit/chainlink-evm/pkg/config/toml"
 	"github.com/smartcontractkit/chainlink-evm/pkg/types"
 	evmtypes "github.com/smartcontractkit/chainlink-evm/pkg/types"
@@ -37,6 +38,7 @@ type GasEstimator struct {
 	ModeF               string
 	EstimateLimitF      bool
 	SenderAddressF      *types.EIP55Address
+	DAOracleF           *DAOracle
 	FeeHistoryF         *FeeHistory
 	BlockHistoryF       *BlockHistory
 }
@@ -118,7 +120,10 @@ func (g GasEstimator) SenderAddress() *types.EIP55Address {
 
 // -------------------------------
 func (g GasEstimator) DAOracle() config.DAOracle {
-	return &DAOracle{}
+	if g.DAOracleF == nil {
+		return nil
+	}
+	return g.DAOracleF
 }
 
 type DAOracle struct {
@@ -151,10 +156,14 @@ func (g GasEstimator) FeeHistory() config.FeeHistory {
 
 type FeeHistory struct {
 	CacheTimeoutF time.Duration
+	ChainTypeF    chaintype.ChainType
 }
 
 func (b FeeHistory) CacheTimeout() time.Duration {
 	return b.CacheTimeoutF
+}
+func (b FeeHistory) ChainType() chaintype.ChainType {
+	return b.ChainTypeF
 }
 
 // -------------------------------
@@ -207,9 +216,8 @@ type AppConfig struct {
 	FromAddress string `toml:"from_address"`
 }
 
-// LoadAppConfig loads the application configuration from a TOML file and environment variables.
-// Environment variables take precedence over TOML values.
-// If configPath is empty, it defaults to "config.toml"
+// LoadAppConfig loads the application configuration from a TOML file.
+// If configPath is empty, it defaults to "env.toml".
 func LoadAppConfig(configPath string) (*AppConfig, error) {
 	if configPath == "" {
 		configPath = "env.toml"

@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/ethclient"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
@@ -18,7 +16,6 @@ import (
 	"github.com/smartcontractkit/chainlink-evm/pkg/gas"
 
 	"github.com/smartcontractkit/chainlink-evm/pkg/txm"
-	"github.com/smartcontractkit/chainlink-evm/pkg/txm/clientwrappers"
 	"github.com/smartcontractkit/chainlink-evm/pkg/txm/storage"
 	"github.com/smartcontractkit/chainlink-evm/pkg/txm/types"
 
@@ -63,20 +60,12 @@ func hederaTest() {
 		log.Fatal(err)
 	}
 
-	// Dial Ethereum Client.
-	c, err := ethclient.Dial(envVars.RPC)
+	client, chainID, closeRPC, err := connectRPC(context.Background(), envVars.RPC)
 	if err != nil {
-		lggr.Fatal("Couldn't connect to client!", err)
+		lggr.Fatal(err)
 		return
 	}
-
-	// Create a client wrapper provided by the TXMv2 to comply with Core's MultiNode interface (MultiNode can still be used).
-	client := clientwrappers.NewGethClient(c)
-	chainID, err := client.ChainID(context.TODO())
-	if err != nil {
-		lggr.Fatal("Error fetching chainID", err)
-		return
-	}
+	defer closeRPC()
 
 	fhConfig := gas.FeeHistoryEstimatorConfig{
 		BumpPercent:      appConfigs.BumpPercent(),
@@ -159,20 +148,8 @@ func hederaTest() {
 	// ========================================================================
 
 	// =========================Confirmation Loop==============================
-	// This loop is not required but it's added in this example to confirm the broadcasted transactions
-	// before we close TXMv2. TXMv2 is a service and will do that automatically as long as it's running.
-	for {
-		unstartedCount, err := store.CountUnstartedTransactions(fromAddress)
-		if err != nil {
-			lggr.Fatal("Failed to get unstarted transaction count", err)
-			return
-		}
-		_, unconfirmedCount, _ := store.FetchUnconfirmedTransactionAtNonceWithCount(context.TODO(), 0, fromAddress)
-		fmt.Println("Unstarted: ", unstartedCount, " - Unconfirmed: ", unconfirmedCount)
-		if unstartedCount == 0 && unconfirmedCount == 0 {
-			break
-		}
-		time.Sleep(4 * time.Second)
+	if err := waitForTransactions(context.Background(), lggr, store, fromAddress); err != nil {
+		lggr.Errorw("Failed to wait for transactions", "err", err)
 	}
 	if err := txm.Close(); err != nil {
 		lggr.Fatal("Failed to close txm ", err)

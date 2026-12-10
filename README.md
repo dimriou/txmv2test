@@ -32,6 +32,6 @@ The first one converts a transaction request into an unstarted transaction that 
 TXM. The latter is used when we want to instantly trigger the TXM, in case we don't want to wait for the next
 broadcasting cycle.
 
-Finally, another section is exists, called `Confirmation Loop`. This section is only necessary for this test, since
-the TXM needs to be closed at the end of it. It periodically checks if all our transactions were confirmed by the TXM
-and if they did, it cleans up and exits.
+The examples call `waitForTransactions` before closing TXM. It polls every four seconds until no transactions
+remain unstarted or unconfirmed. If a lookup fails or the five-minute wait expires, the example logs the
+error and proceeds with shutdown.
